@@ -179,5 +179,9 @@ locals {
         pr_approver = local.github_app_token_presets.pr_approver
       }
     }
+
+    repo_b8f32a8a = {
+      name = "agent-sandbox-templates"
+    }
   }
 }
