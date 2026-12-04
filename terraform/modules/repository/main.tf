@@ -26,9 +26,13 @@ locals {
 resource "github_repository" "this" {
   name       = var.name
   visibility = local.visibility
+  auto_init  = true
 
   lifecycle {
     prevent_destroy = true
+
+    # Initialize the default branch only when creating the repository.
+    ignore_changes = [auto_init]
   }
 
   vulnerability_alerts = local.manage_security_and_analysis ? local.vulnerability_alerts : null
