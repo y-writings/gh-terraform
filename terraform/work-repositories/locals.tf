@@ -183,5 +183,9 @@ locals {
     repo_b8f32a8a = {
       name = "agent-sandbox-templates"
     }
+
+    repo_24dd3869 = {
+      name = "telemetry"
+    }
   }
 }
