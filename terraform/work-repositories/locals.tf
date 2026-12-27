@@ -187,5 +187,9 @@ locals {
     repo_24dd3869 = {
       name = "telemetry"
     }
+
+    repo_dbc07410 = {
+      name = "model-quarantine"
+    }
   }
 }
