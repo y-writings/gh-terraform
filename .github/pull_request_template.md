@@ -1,31 +1,77 @@
-## Purpose
 <!--
-なぜこのPull Requestが必要だったのかを書いてください。
-- 「何を変更したか」ではなく「なぜ必要だったか」を中心に書きます
-- 背景・課題・目的が伝わる内容にします
-- 1行〜3行で簡潔に書いてください
+記入ルール:
+- タイトルは日本語または英語のどちらか一方で記載する
+- MotivationとWhat Changedは、日本語版と英語版の両方を記載する
+- 各言語版は、それぞれ150文字以内とする
+- 日本語版と英語版には同じ情報を記載する（逐語訳でなくてもよい）
+- Verificationは、日本語または英語のどちらか一方で箇条書きにする
 
-良い例:
-- 既存のテンプレート管理手順が分散しており、更新漏れが起きやすかったため、運用を一本化する必要がありました。
+提出前に、プレースホルダーと案内用のHTMLコメントを削除してください。
 
-避けたい例:
-- READMEを更新しました
-- ファイルを追加しました
+Guidelines:
+- Write the title in either Japanese or English
+- Provide both Japanese and English versions of Motivation and What Changed
+- Keep each language version within 150 characters
+- Provide equivalent information in both languages; a literal translation is
+  not required
+- Write Verification as bullet points in either Japanese or English
+
+Before submitting, remove all placeholders and instructional HTML comments.
 -->
-[このPull Requestが必要になった背景・目的を1行〜3行で記載]
 
-## Release Notes
+# [タイトル / Title]
+
+## Motivation
+
 <!--
-このPull Requestがマージされたあと、利用者や運用にとって何が変わるかを書いてください。
-- 利用者向けのリリースノートとして、そのまま読める内容にします
-- 実装作業の説明ではなく、マージ後の変化・効果を書きます
-- 1行〜3行で簡潔に書いてください
-
-良い例:
-- Pull Request テンプレートが追加され、Purpose と Release Notes を統一フォーマットで記載できるようになります。
-
-避けたい例:
-- PRテンプレート用のMarkdownファイルを作成しました
-- コメントをたくさん追加しました
+日本語で変更の背景と目的を150文字以内で記載してください（空白・記号を含む）。
 -->
-[マージ後に何が変わるかを1行〜3行で記載]
+
+[日本語のMotivation]
+
+<!--
+Describe the background and purpose in English within 150 characters,
+including spaces and punctuation.
+-->
+
+[Motivation in English]
+
+## What Changed
+
+<!--
+日本語で変更内容と実装方法を150文字以内で記載してください（空白・記号を含む）。
+-->
+
+[日本語の変更内容]
+
+<!--
+Describe what changed and how it was implemented in English within 150
+characters, including spaces and punctuation.
+-->
+
+[Changes in English]
+
+## Verification
+
+<!--
+実施した確認と結果を、日本語または英語の好きな方で箇条書きにしてください。翻訳は不要です。
+未確認の場合は、その理由を箇条書きで記載してください。
+
+List the verification steps and results as bullet points in either Japanese or
+English. No translation is required.
+If the change was not verified, provide the reason as a bullet point.
+
+例 / Example:
+- Unit tests passed
+- Confirmed the behavior manually
+-->
+
+- [確認内容と結果 / Verification step and result]
+
+## PR diff statistics
+
+<!-- pr-diff-statistics:start -->
+
+_Statistics are added after the pull request is opened._
+
+<!-- pr-diff-statistics:end -->

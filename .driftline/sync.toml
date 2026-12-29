@@ -1,0 +1,28 @@
+version = 2
+
+[source]
+repository = "y-writings/templates"
+ref = "main"
+
+[files.CONTRIBUTING]
+contributing = "CONTRIBUTING.md"
+
+[files.LICENSE]
+license = "LICENSE"
+
+[files.configs]
+lefthook = "lefthook.yaml"
+pinact = ".pinact.yaml"
+tombi = "tombi.toml"
+
+[files.github]
+comment-approve = ".github/workflows/00-comment-approve.yaml"
+pr-diff-statistics = ".github/workflows/pr-diff-statistics.yml"
+pull-request-template = ".github/pull_request_template.md"
+request-codex-review = ".github/workflows/request-codex-review.yml"
+security-scan = ".github/workflows/00-security-scan.yaml"
+semantic-pr-check = ".github/workflows/00-semantic-pr-check.yaml"
+
+[files.mise]
+baseline-config = ".mise/config.baseline.toml"
+miserc = ".miserc.toml"
