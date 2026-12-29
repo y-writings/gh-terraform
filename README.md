@@ -1,87 +1,98 @@
 # gh-terraform
 
-GitHub の個人アカウント配下のリポジトリを Terraform で管理します。
+GitHub の個人アカウント配下にあるリポジトリを Terraform で管理します。
+通常のリポジトリと fork は、同じ GCS バケットに別々の state を保存します。
 
-## Requirements
+| 対象 | 管理する設定 | リポジトリの定義 |
+| --- | --- | --- |
+| 通常 | リポジトリ、ルールセット、GitHub Actions のシークレットと変数 | [work-repositories/locals.tf](terraform/work-repositories/locals.tf) |
+| fork | fork 元と作成先の名前、GitHub Actions の無効化 | [fork-repositories/locals.tf](terraform/fork-repositories/locals.tf) |
 
-- Terraform `>= 1.7.0`
-- `mise`
-- `GITHUB_TOKEN`
-- GCS backend bucket
-- 1Password CLI `op`
+以下のコマンドは、このリポジトリのルートで実行します。
 
-GCS backend bucket: `scripts/create-bucket/`
+## セットアップ
 
-## Structure
+### 前提条件
 
-```text
-terraform/
-├── work-repositories/       # 通常の作業リポジトリ用 root module
-├── fork-repositories/       # fork リポジトリ用 root module
-└── modules/
-    ├── repository/          # repository 共通設定
-    ├── governance/          # 通常 repo の ruleset
-    ├── github_actions_credentials/
-    └── fork_governance/     # fork repo 向けの最小 governance
-```
+- mise、Terraform 1.7.0 以上、1Password CLI（`op`）
+- 管理対象のリポジトリに必要な権限を持つ GitHub トークン。環境変数 `GITHUB_TOKEN` に設定します。
+- Terraform の state を保存する GCS バケットと、読み書きできる Google Cloud の認証情報。[バケットの作成例](scripts/create-bucket/snippets.md)を参照してください。
+- バケット名と GitHub Actions 用の認証情報を読み取れる 1Password アカウント
 
-## Initialize
+リポジトリの追加と CodeQL の設定に使う Go は、[mise の設定](.mise/config.toml)でバージョンを指定しています。
 
-リポジトリのルートにある `.mise/` に `config.local.toml` を作成し、`<owner>` を管理対象の GitHub ユーザー名に置き換えます。このファイルは Git の管理対象外です。
+### ローカル設定
 
-```toml
-[env]
-GITHUB_OWNER = "<owner>"
-```
-
-通常リポジトリと fork の Terraform 操作、CodeQL の設定で同じ `GITHUB_OWNER` を使います。
-`GITHUB_ORGANIZATION` が別の値に設定されている場合は解除してください。
+初回は[設定例](.mise/config.local.toml.example)をコピーします。
+コピー先の `.mise/config.local.toml` は Git の管理対象外です。
 
 ```bash
-cp terraform/work-repositories/terraform.tfvars.example terraform/work-repositories/terraform.tfvars
+cp -n .mise/config.local.toml.example .mise/config.local.toml
+```
+
+`.mise/config.local.toml` の `[env]` で次の 2 項目を自分の環境に合わせて編集します。
+
+| 変数 | 設定する値 |
+| --- | --- |
+| `GITHUB_OWNER` | 通常リポジトリ、fork、CodeQL で共通の GitHub ユーザー名 |
+| `TF_VAR_onepassword_account` | 1Password のサインインアドレスまたはアカウント ID |
+
+`TF_VAR_onepassword_account` には、次の一覧から利用するアカウントの `URL` 列の値を設定します。
+
+```bash
+op account list
+```
+
+アカウント ID を使う場合は、`op account list --format=json` で
+対象の `account_uuid` を確認します。通常表示の `USER ID` はユーザーの ID です。
+
+`GITHUB_ORGANIZATION` が `GITHUB_OWNER` と異なる場合は、`unset GITHUB_ORGANIZATION` で解除してください。
+
+既存の `terraform/work-repositories/terraform.tfvars` がある場合は、
+`onepassword_account` の値を `.mise/config.local.toml` の `[env]` に
+`TF_VAR_onepassword_account` として転記し、旧ファイルを削除してください。
+同じ変数が両方にある場合、Terraform は `terraform.tfvars` の値を優先します。
+
+### 初期化と検証
+
+1Password CLI にサインインしてから、両方のルートモジュールを初期化します。
+`tfinit` は `op inject` で各 `backend.hcl.tpl` にバケット名を埋め込み、
+生成した `backend.hcl` を使って `terraform init` を実行します。
+
+```bash
 op signin
 mise run tfinit
-```
-
-## Add Work Repo
-
-```bash
-mise run work:add-repo
-```
-
-When CodeQL languages are selected, the repository entry gets a `codeql.languages` block. That block enables the CodeQL-required ruleset in Terraform and is also used by the CodeQL reconcile task.
-
-## Reconcile CodeQL
-
-```bash
-mise run work:codeql
-```
-
-`work:codeql` reads `terraform/work-repositories/locals.tf` and uses the `github.com/y-writings/gh-usecase/codeqldefaultsetup` package for repositories with `codeql.languages`.
-
-This task is independent of Terraform diff. It runs only when invoked, even if `terraform plan` has no changes. The underlying reconciler reads the current GitHub CodeQL default setup first and only PATCHes when GitHub differs from the desired languages. A local `gh-usecase` binary is not required.
-
-## Check
-
-```bash
 mise run tfcheck
 ```
 
-## Plan / Apply
+`tfcheck` は Terraform ファイルの書式を確認し、両方のルートモジュールで `terraform validate` を実行します。
 
-work repo:
+## リポジトリの追加
+
+- 通常のリポジトリは `mise run work:add-repo` で名前を入力し、
+  CodeQL の対象言語と GitHub Actions 用の認証情報を選択します。
+- fork は [fork-repositories/locals.tf](terraform/fork-repositories/locals.tf) の
+  `repositories` に `source_owner` と `source_repo` を追加します。
+  既定の名前 `<source_repo>-fork` を変更する場合は `fork_name` を指定します。
+
+## 差分の確認と適用
+
+変更した対象の `plan` で差分を確認し、内容に問題がなければ同じ行の `apply` を実行します。
+
+| 対象 | 差分の確認 | 適用 |
+| --- | --- | --- |
+| 通常 | `mise run work:plan` | `mise run work:apply` |
+| fork | `mise run fork:plan` | `mise run fork:apply` |
+
+## CodeQL の設定
+
+通常リポジトリで対象言語を選ぶと、`locals.tf` に `codeql.languages` が追加され、
+Terraform が CodeQL を必須とするルールを有効にします。
+リポジトリの作成後や対象言語の変更後は、次のコマンドで GitHub の CodeQL デフォルト設定を同期します。
 
 ```bash
-export GITHUB_TOKEN="<your-token>"
-mise run work:plan
-mise run work:apply
 mise run work:codeql
 ```
 
-fork repo:
-
-```bash
-export GITHUB_TOKEN="<your-token>"
-mise run fork:plan
-mise run fork:apply
-```
+このタスクは `plan` や `apply` から自動実行されません。
+Terraform に差分がない場合も実行でき、対象言語と GitHub の設定に差分があるリポジトリだけを更新します。
