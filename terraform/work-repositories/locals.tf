@@ -277,5 +277,16 @@ locals {
         codex_review = local.pat_token_presets.codex_review
       }
     }
+
+    repo_dd4b4d89 = {
+      name = "tilne"
+      github_app_tokens = {
+        pr_creator  = local.github_app_token_presets.pr_creator
+        pr_approver = local.github_app_token_presets.pr_approver
+      }
+      pat_tokens = {
+        codex_review = local.pat_token_presets.codex_review
+      }
+    }
   }
 }
