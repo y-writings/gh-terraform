@@ -279,7 +279,7 @@ locals {
     }
 
     repo_dd4b4d89 = {
-      name = "tilne"
+      name = "lafnel"
       github_app_tokens = {
         pr_creator  = local.github_app_token_presets.pr_creator
         pr_approver = local.github_app_token_presets.pr_approver
