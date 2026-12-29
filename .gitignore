@@ -51,3 +51,8 @@ backend.hcl
 .mise/config.local.toml
 .worktrees/
 .opencode/plugins/entire.ts
+
+# start driftline from y-writings/templates/.driftline/contract.toml
+# DO NOT EDIT: this section is managed automatically by driftline.
+.gh
+# end driftline
