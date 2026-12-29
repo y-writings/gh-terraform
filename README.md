@@ -37,6 +37,15 @@ cp -n .mise/config.local.toml.example .mise/config.local.toml
 | `GITHUB_OWNER` | 通常リポジトリ、fork、CodeQL で共通の GitHub ユーザー名 |
 | `TF_VAR_onepassword_account` | 1Password のサインインアドレスまたはアカウント ID |
 
+`TF_VAR_onepassword_account` には、次の一覧から利用するアカウントの `URL` 列の値を設定します。
+
+```bash
+op account list
+```
+
+アカウント ID を使う場合は、`op account list --format=json` で
+対象の `account_uuid` を確認します。通常表示の `USER ID` はユーザーの ID です。
+
 `GITHUB_ORGANIZATION` が `GITHUB_OWNER` と異なる場合は、`unset GITHUB_ORGANIZATION` で解除してください。
 
 既存の `terraform/work-repositories/terraform.tfvars` がある場合は、
