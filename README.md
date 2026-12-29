@@ -1,6 +1,6 @@
 # gh-terraform
 
-personal account (`y-writings`) 配下の GitHub リポジトリを Terraform で管理します。
+GitHub の個人アカウント配下のリポジトリを Terraform で管理します。
 
 ## Requirements
 
@@ -26,6 +26,16 @@ terraform/
 ```
 
 ## Initialize
+
+リポジトリのルートにある `.mise/` に `config.local.toml` を作成し、`<owner>` を管理対象の GitHub ユーザー名に置き換えます。このファイルは Git の管理対象外です。
+
+```toml
+[env]
+GITHUB_OWNER = "<owner>"
+```
+
+通常リポジトリと fork の Terraform 操作、CodeQL の設定で同じ `GITHUB_OWNER` を使います。
+`GITHUB_ORGANIZATION` が別の値に設定されている場合は解除してください。
 
 ```bash
 cp terraform/work-repositories/terraform.tfvars.example terraform/work-repositories/terraform.tfvars

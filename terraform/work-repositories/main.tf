@@ -1,7 +1,3 @@
-provider "github" {
-  owner = "y-writings"
-}
-
 provider "onepassword" {
   account = var.onepassword_account
 }

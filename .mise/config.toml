@@ -47,12 +47,24 @@ for root_module in terraform/work-repositories terraform/fork-repositories; do
 done
 '''
 
+[tasks."github:require-owner"]
+hide = true
+run = '''
+: "${GITHUB_OWNER:?Set GITHUB_OWNER in .mise/config.local.toml}"
+if [ -n "${GITHUB_ORGANIZATION:-}" ] && [ "$GITHUB_ORGANIZATION" != "$GITHUB_OWNER" ]; then
+  echo "Unset GITHUB_ORGANIZATION because it overrides GITHUB_OWNER in Terraform." >&2
+  exit 1
+fi
+'''
+
 [tasks."work:plan"]
 description = "Run Terraform plan for managed working repositories"
+depends = ["github:require-owner"]
 run = ["terraform -chdir=terraform/work-repositories plan"]
 
 [tasks."work:apply"]
 description = "Run Terraform apply for managed working repositories"
+depends = ["github:require-owner"]
 run = ["terraform -chdir=terraform/work-repositories apply"]
 
 [tasks."work:add-repo"]
@@ -61,12 +73,15 @@ run = ["go -C scripts/add-work-repository run . ../../terraform/work-repositorie
 
 [tasks."work:codeql"]
 description = "Reconcile CodeQL default setup for managed working repositories"
-run = ["go -C scripts/reconcile-codeql run . --owner y-writings ../../terraform/work-repositories/locals.tf"]
+depends = ["github:require-owner"]
+run = ['go -C scripts/reconcile-codeql run . --owner "$GITHUB_OWNER" ../../terraform/work-repositories/locals.tf']
 
 [tasks."fork:plan"]
 description = "Run Terraform plan for managed fork repositories"
+depends = ["github:require-owner"]
 run = ["terraform -chdir=terraform/fork-repositories plan"]
 
 [tasks."fork:apply"]
 description = "Run Terraform apply for managed fork repositories"
+depends = ["github:require-owner"]
 run = ["terraform -chdir=terraform/fork-repositories apply"]

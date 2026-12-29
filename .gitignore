@@ -48,5 +48,6 @@ terraform.rc
 backend.hcl
 
 .gh
+.mise/config.local.toml
 .worktrees/
 .opencode/plugins/entire.ts
