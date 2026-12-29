@@ -1,7 +1,3 @@
-provider "github" {
-  owner = "y-writings"
-}
-
 locals {
   fork_repository_names = [
     for repository in local.repositories : coalesce(try(repository.fork_name, null), "${repository.source_repo}-fork")
