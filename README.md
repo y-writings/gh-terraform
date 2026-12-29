@@ -17,7 +17,7 @@ GitHub の個人アカウント配下にあるリポジトリを Terraform で�
 - mise、Terraform 1.7.0 以上、1Password CLI（`op`）
 - 管理対象のリポジトリに必要な権限を持つ GitHub トークン。環境変数 `GITHUB_TOKEN` に設定します。
 - Terraform の state を保存する GCS バケットと、読み書きできる Google Cloud の認証情報。[バケットの作成例](scripts/create-bucket/snippets.md)を参照してください。
-- バケット名と GitHub Actions 用の認証情報を読み取れる 1Password アカウント
+- GitHub Actions 用の認証情報を読み取れる 1Password アカウント
 
 リポジトリの追加と CodeQL の設定に使う Go は、[mise の設定](.mise/config.toml)でバージョンを指定しています。
 
@@ -30,11 +30,12 @@ GitHub の個人アカウント配下にあるリポジトリを Terraform で�
 cp -n .mise/config.local.toml.example .mise/config.local.toml
 ```
 
-`.mise/config.local.toml` の `[env]` で次の 2 項目を自分の環境に合わせて編集します。
+`.mise/config.local.toml` の `[env]` で次の 3 項目を自分の環境に合わせて編集します。
 
 | 変数 | 設定する値 |
 | --- | --- |
 | `GITHUB_OWNER` | 通常リポジトリ、fork、CodeQL で共通の GitHub ユーザー名 |
+| `TF_BACKEND_BUCKET` | 通常リポジトリと fork の state を保存する共通の GCS バケット名（`gs://` は不要） |
 | `TF_VAR_onepassword_account` | 1Password のサインインアドレスまたはアカウント ID |
 
 `TF_VAR_onepassword_account` には、次の一覧から利用するアカウントの `URL` 列の値を設定します。
@@ -48,6 +49,12 @@ op account list
 
 `GITHUB_ORGANIZATION` が `GITHUB_OWNER` と異なる場合は、`unset GITHUB_ORGANIZATION` で解除してください。
 
+### 既存の設定からの移行
+
+通常リポジトリと fork の両方で、旧 `backend.hcl` の `bucket` が同じことを確認してください。
+その値を `.mise/config.local.toml` の `TF_BACKEND_BUCKET` に転記します。
+値が異なる場合は、初期化する前に各 state の保存先を確認してください。
+
 既存の `terraform/work-repositories/terraform.tfvars` がある場合は、
 `onepassword_account` の値を `.mise/config.local.toml` の `[env]` に
 `TF_VAR_onepassword_account` として転記し、旧ファイルを削除してください。
@@ -55,12 +62,10 @@ op account list
 
 ### 初期化と検証
 
-1Password CLI にサインインしてから、両方のルートモジュールを初期化します。
-`tfinit` は `op inject` で各 `backend.hcl.tpl` にバケット名を埋め込み、
-生成した `backend.hcl` を使って `terraform init` を実行します。
+`tfinit` は `TF_BACKEND_BUCKET` を `terraform init` に渡し、両方のルートモジュールを初期化します。
+各 `backend.tf` の `prefix` で、通常リポジトリと fork の state を分けています。
 
 ```bash
-op signin
 mise run tfinit
 mise run tfcheck
 ```
@@ -77,6 +82,7 @@ mise run tfcheck
 
 ## 差分の確認と適用
 
+通常リポジトリでは GitHub Actions 用の認証情報を読み取るため、事前に `op signin` で 1Password CLI にサインインします。
 変更した対象の `plan` で差分を確認し、内容に問題がなければ同じ行の `apply` を実行します。
 
 | 対象 | 差分の確認 | 適用 |
