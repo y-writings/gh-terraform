@@ -1,28 +1,15 @@
 [tools]
 go = "1.26.3"
 
-[tasks.tfbackend]
-description = "Generate Terraform backend configs from 1Password"
-hide = true
-run = [
-  "op inject -i terraform/work-repositories/backend.hcl.tpl -o terraform/work-repositories/backend.hcl",
-  "op inject -i terraform/fork-repositories/backend.hcl.tpl -o terraform/fork-repositories/backend.hcl"
-]
-
 [tasks.tfinit]
-description = "Generate backend configs from 1Password and run Terraform init"
-run = [
-  "mise run tfbackend",
-  "mise run tfinit:local"
-]
-
-[tasks."tfinit:local"]
-description = "Run Terraform init with existing local backend configs"
-hide = true
-run = [
-  "terraform -chdir=terraform/work-repositories init -backend-config=backend.hcl",
-  "terraform -chdir=terraform/fork-repositories init -backend-config=backend.hcl"
-]
+description = "Initialize both Terraform root modules with the shared GCS bucket"
+run = '''
+set -e
+: "${TF_BACKEND_BUCKET:?Set TF_BACKEND_BUCKET in .mise/config.local.toml}"
+for root_module in terraform/work-repositories terraform/fork-repositories; do
+  (cd "$root_module" && terraform init -backend-config="bucket=$TF_BACKEND_BUCKET")
+done
+'''
 
 [tasks.tfcheck]
 description = "Check Terraform formatting and validate root modules"

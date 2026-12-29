@@ -1,3 +1,4 @@
 [env]
 GITHUB_OWNER = "<owner>"
+TF_BACKEND_BUCKET = "<bucket>"
 TF_VAR_onepassword_account = "my.1password.com"
