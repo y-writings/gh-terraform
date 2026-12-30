@@ -37,6 +37,26 @@ locals {
     }
   }
 
+  actions_environment_presets = {
+    templates_sync_pilot = {
+      name                    = "templates-sync-pilot"
+      branch                  = "main"
+      reviewer_user_ids       = [96107941]
+      prevent_self_review     = false
+      can_admins_bypass       = false
+      vault_name              = "dev"
+      item_title              = "templates-sync-bot"
+      private_key_secret_name = "TEMPLATES_SYNC_APP_PRIVATE_KEY"
+      variable_section        = "info"
+      variables = {
+        TEMPLATES_SYNC_APP_ID               = "app_id"
+        TEMPLATES_SYNC_INSTALLATION_ID      = "installation_id"
+        TEMPLATES_SYNC_BOT_ID               = "bot_id"
+        TEMPLATES_SYNC_TARGET_REPOSITORY_ID = "target_repository_id"
+      }
+    }
+  }
+
   repositories = {
     repo_93e3a3b5 = {
       name = "dotfiles"
@@ -46,6 +66,9 @@ locals {
     }
     repo_6a83d2cc = {
       name = "templates"
+      actions_environments = {
+        templates_sync_pilot = local.actions_environment_presets.templates_sync_pilot
+      }
       github_app_tokens = {
         pr_creator  = local.github_app_token_presets.pr_creator
         pr_approver = local.github_app_token_presets.pr_approver
