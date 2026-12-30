@@ -322,5 +322,12 @@ locals {
         codex_review = local.pat_token_presets.codex_review
       }
     }
+    repo_ea849b66 = {
+      name = "google-cloud-terraform"
+      github_app_tokens = {
+        pr_creator  = local.github_app_token_presets.pr_creator
+        pr_approver = local.github_app_token_presets.pr_approver
+      }
+    }
   }
 }
