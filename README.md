@@ -5,7 +5,7 @@ GitHub の個人アカウント配下にあるリポジトリを Terraform で�
 
 | 対象 | 管理する設定 | リポジトリの定義 |
 | --- | --- | --- |
-| 通常 | リポジトリ、ルールセット、GitHub Actions のシークレットと変数 | [work-repositories/locals.tf](terraform/work-repositories/locals.tf) |
+| 通常 | リポジトリ、ルールセット、GitHub Actions のシークレット、変数、Environment | [work-repositories/locals.tf](terraform/work-repositories/locals.tf) |
 | fork | fork 元と作成先の名前、GitHub Actions の無効化 | [fork-repositories/locals.tf](terraform/fork-repositories/locals.tf) |
 
 以下のコマンドは、このリポジトリのルートで実行します。
@@ -82,7 +82,10 @@ mise run tfcheck
 
 ## 差分の確認と適用
 
-通常リポジトリでは GitHub Actions 用の認証情報を読み取るため、事前に `op signin` で 1Password CLI にサインインします。
+通常リポジトリでは GitHub Actions 用の認証情報と Environment の値を読み取るため、
+事前に `op signin` で 1Password CLI にサインインします。
+Environment の秘密鍵と変数も、リポジトリ単位のシークレットと同じく
+vault `dev` のアイテムから読みます。
 変更した対象の `plan` で差分を確認し、内容に問題がなければ同じ行の `apply` を実行します。
 
 | 対象 | 差分の確認 | 適用 |
