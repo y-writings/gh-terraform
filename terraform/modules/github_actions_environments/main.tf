@@ -1,11 +1,18 @@
+locals {
+  credential_environments = {
+    for key, env in var.environments : key => env
+    if env.private_key_secret_name != null
+  }
+}
+
 data "onepassword_vault" "this" {
-  for_each = var.environments
+  for_each = local.credential_environments
 
   name = each.value.vault_name
 }
 
 data "onepassword_item" "this" {
-  for_each = var.environments
+  for_each = local.credential_environments
 
   vault = data.onepassword_vault.this[each.key].uuid
   title = each.value.item_title
@@ -63,7 +70,7 @@ resource "github_actions_environment_variable" "this" {
 }
 
 resource "github_actions_environment_secret" "private_key" {
-  for_each = var.environments
+  for_each = local.credential_environments
 
   repository      = var.repository_name
   environment     = github_repository_environment.this[each.key].environment

@@ -38,6 +38,13 @@ locals {
   }
 
   actions_environment_presets = {
+    deployment_protection_probe = {
+      name                = "deployment-protection-probe"
+      branch              = "main"
+      reviewer_user_ids   = [96107941]
+      prevent_self_review = false
+      can_admins_bypass   = false
+    }
     templates_sync_pilot = {
       name                    = "templates-sync-pilot"
       branch                  = "main"
@@ -67,7 +74,8 @@ locals {
     repo_6a83d2cc = {
       name = "templates"
       actions_environments = {
-        templates_sync_pilot = local.actions_environment_presets.templates_sync_pilot
+        deployment_protection_probe = local.actions_environment_presets.deployment_protection_probe
+        templates_sync_pilot        = local.actions_environment_presets.templates_sync_pilot
       }
       github_app_tokens = {
         pr_creator  = local.github_app_token_presets.pr_creator
