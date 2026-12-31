@@ -9,10 +9,24 @@ permissions:
 jobs:
   approve:
     name: Approve pull request
-    if: >-
-      github.event.issue.pull_request && github.event.issue.state == 'open' && github.event.comment.user.login == 'y-writings' && github.event.comment.body == 'approve'
+    if: |-
+      github.event_name == 'issue_comment' &&
+      github.event.action == 'created' &&
+      github.event.issue.pull_request &&
+      github.event.issue.state == 'open' &&
+      github.event.comment.user.type == 'User' &&
+      toJSON(github.event.repository.owner.id) == '96107941' &&
+      toJSON(github.event.comment.user.id) == '96107941' &&
+      github.event.comment.body == 'approve'
     runs-on: ubuntu-latest
     steps:
+      # Actions compares strings case-insensitively. Require the exact command before minting a token.
+      - name: Verify approval comment
+        run: |
+          jq -e '
+            (.issue.pull_request | type) == "object" and
+            .comment.body == "approve"
+          ' "$GITHUB_EVENT_PATH" > /dev/null
       - name: Create approver GitHub App token
         id: approver-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
