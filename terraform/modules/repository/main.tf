@@ -27,6 +27,7 @@ resource "github_repository" "this" {
   name       = var.name
   visibility = local.visibility
   auto_init  = true
+  archived   = var.archived
 
   lifecycle {
     prevent_destroy = true
