@@ -214,6 +214,9 @@ locals {
 
     repo_b9b990eb = {
       name = "cloudflare-terraform"
+      github_app_tokens = {
+        pr_approver = local.github_app_token_presets.pr_approver
+      }
       pat_tokens = {
         codex_review = local.pat_token_presets.codex_review
       }
