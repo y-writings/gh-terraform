@@ -6,16 +6,15 @@ module "repository" {
   source   = "../modules/repository"
   for_each = local.repositories
 
-  name = each.value.name
+  name     = each.value.name
+  archived = try(each.value.archived, false)
 }
 
 module "github_actions_credentials" {
   source   = "../modules/github_actions_credentials"
   for_each = local.repositories
 
-  depends_on = [module.repository]
-
-  repository_name   = each.value.name
+  repository_name   = module.repository[each.key].name
   github_app_tokens = try(each.value.github_app_tokens, {})
   pat_tokens        = try(each.value.pat_tokens, {})
 }

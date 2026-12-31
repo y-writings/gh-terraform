@@ -196,6 +196,7 @@ locals {
 
     repo_509e6c86 = {
       name           = "entire-analysis"
+      archived       = true
       require_codeql = true
       github_app_tokens = {
         pr_creator  = local.github_app_token_presets.pr_creator

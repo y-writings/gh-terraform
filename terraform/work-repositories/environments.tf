@@ -6,8 +6,6 @@ module "github_actions_environments" {
     if length(try(repository.actions_environments, {})) > 0
   }
 
-  depends_on = [module.repository]
-
-  repository_name = each.value.name
+  repository_name = module.repository[each.key].name
   environments    = each.value.actions_environments
 }
