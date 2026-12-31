@@ -103,5 +103,9 @@ Terraform が CodeQL を必須とするルールを有効にします。
 mise run work:codeql
 ```
 
+独自のワークフローなどで CodeQL の必須ルールだけを維持する場合は、
+`codeql` ブロックの代わりに `require_codeql = true` を指定します。
+この場合、同期対象から外れ、GitHub 側のスキャン設定は変更されません。
+
 このタスクは `plan` や `apply` から自動実行されません。
 Terraform に差分がない場合も実行でき、対象言語と GitHub の設定に差分があるリポジトリだけを更新します。

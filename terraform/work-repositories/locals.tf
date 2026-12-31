@@ -114,10 +114,8 @@ locals {
       }
     }
     repo_6e7bb53d = {
-      name = "calver-beacon-action"
-      codeql = {
-        languages = ["go"]
-      }
+      name           = "calver-beacon-action"
+      require_codeql = true
       github_app_tokens = {
         pr_creator  = local.github_app_token_presets.pr_creator
         pr_approver = local.github_app_token_presets.pr_approver
@@ -152,10 +150,8 @@ locals {
       }
     }
     repo_5fc995a0 = {
-      name = "pr-seal-action"
-      codeql = {
-        languages = ["go"]
-      }
+      name           = "pr-seal-action"
+      require_codeql = true
       github_app_tokens = {
         pr_creator  = local.github_app_token_presets.pr_creator
         pr_approver = local.github_app_token_presets.pr_approver
@@ -199,10 +195,8 @@ locals {
     }
 
     repo_509e6c86 = {
-      name = "entire-analysis"
-      codeql = {
-        languages = ["go"]
-      }
+      name           = "entire-analysis"
+      require_codeql = true
       github_app_tokens = {
         pr_creator  = local.github_app_token_presets.pr_creator
         pr_approver = local.github_app_token_presets.pr_approver

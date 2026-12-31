@@ -44,6 +44,10 @@ func TestReadCodeQLTargetsReturnsRepositoriesWithLanguages(t *testing.T) {
         languages = ["go", "javascript-typescript"]
       }
     }
+    repo_ruleset_only = {
+      name           = "ruleset-only"
+      require_codeql = true
+    }
     repo_disabled = {
       name = "disabled-repo"
     }

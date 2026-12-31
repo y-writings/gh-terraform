@@ -27,5 +27,5 @@ module "governance_rulesets" {
   depends_on = [module.repository]
 
   repository_name = each.value.name
-  enable_codeql   = try(each.value.codeql, null) != null
+  enable_codeql   = try(each.value.codeql, null) != null || try(each.value.require_codeql, false)
 }
