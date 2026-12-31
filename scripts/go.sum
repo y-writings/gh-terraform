@@ -100,8 +100,8 @@ github.com/thlib/go-timezone-local v0.0.0-20210907160436-ef149e42d28e h1:Buzhfgf
 github.com/thlib/go-timezone-local v0.0.0-20210907160436-ef149e42d28e/go.mod h1:/Tnicc6m/lsJE0irFMA0LfIwTBo4QP7A8IfyIv4zZKI=
 github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e h1:JVG44RsyaB9T2KIHavMF/ppJZNG9ZpyihvCd0w101no=
 github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e/go.mod h1:RbqR21r5mrJuqunuUZ/Dhy/avygyECGrLceyNeo4LiM=
-github.com/y-writings/gh-usecase v0.0.0-20260627073415-2afc1cd1f412 h1:0n7iqnjXHLL9pnvO0oY+VIBK7xg07OY1srStxQeEsd8=
-github.com/y-writings/gh-usecase v0.0.0-20260627073415-2afc1cd1f412/go.mod h1:yGeniLNpSw8jEW3uIzdgePVMev0FnWxalsh8cq7vxP8=
+github.com/yororaji/gh-usecase v0.0.0-20261231144012-33891c1249c3 h1:4T0ntQgQWVzlq+L88/SlFKpcsnCndpRcdTq+GUgk/J0=
+github.com/yororaji/gh-usecase v0.0.0-20261231144012-33891c1249c3/go.mod h1:6TVziFr+0XlR0O6MrMa9ss0TIUK+IWt480rJABujRJI=
 github.com/zclconf/go-cty v1.18.1 h1:yEGE8M4iIZlyKQURZNb2SnEyZlZHUcBCnx6KF81KuwM=
 github.com/zclconf/go-cty v1.18.1/go.mod h1:qpnV6EDNgC1sns/AleL1fvatHw72j+S+nS+MJ+T2CSg=
 github.com/zclconf/go-cty-debug v0.0.0-20240509010212-0d6042c53940 h1:4r45xpDWB6ZMSMNJFMOjqrGHynW3DIBuR2H9j0ug+Mo=

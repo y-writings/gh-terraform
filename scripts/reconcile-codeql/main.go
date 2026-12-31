@@ -10,7 +10,7 @@ import (
 
 	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/yororaji/gh-terraform/scripts/internal/tflocals"
-	"github.com/y-writings/gh-usecase/codeqldefaultsetup"
+	"github.com/yororaji/gh-usecase/codeqldefaultsetup"
 )
 
 type codeqlTarget = tflocals.CodeQLTarget
