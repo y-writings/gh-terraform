@@ -15,7 +15,7 @@ import (
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/hashicorp/hcl/v2/hclwrite"
-	"github.com/y-writings/gh-terraform/scripts/internal/tflocals"
+	"github.com/yororaji/gh-terraform/scripts/internal/tflocals"
 	"github.com/zclconf/go-cty/cty"
 )
 

@@ -1,4 +1,4 @@
-module github.com/y-writings/gh-terraform/scripts
+module github.com/yororaji/gh-terraform/scripts
 
 go 1.26.3
 
@@ -6,7 +6,7 @@ require (
 	github.com/charmbracelet/huh v1.0.0
 	github.com/cli/go-gh/v2 v2.13.0
 	github.com/hashicorp/hcl/v2 v2.24.0
-	github.com/y-writings/gh-usecase v0.0.0-20260627073415-2afc1cd1f412
+	github.com/yororaji/gh-usecase v0.0.0-20261231144012-33891c1249c3
 	github.com/zclconf/go-cty v1.18.1
 )
 
