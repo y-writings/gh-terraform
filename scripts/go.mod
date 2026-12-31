@@ -1,4 +1,4 @@
-module github.com/y-writings/gh-terraform/scripts
+module github.com/yororaji/gh-terraform/scripts
 
 go 1.26.3
 

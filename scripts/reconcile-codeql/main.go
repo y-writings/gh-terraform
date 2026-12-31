@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/cli/go-gh/v2/pkg/api"
-	"github.com/y-writings/gh-terraform/scripts/internal/tflocals"
+	"github.com/yororaji/gh-terraform/scripts/internal/tflocals"
 	"github.com/y-writings/gh-usecase/codeqldefaultsetup"
 )
 
