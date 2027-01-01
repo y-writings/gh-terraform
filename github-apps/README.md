@@ -97,24 +97,24 @@
 ## 点検
 
 既存 App も同じ形式のローカル設定と既存の PEM Document で点検できます。
-管理者の GitHub CLI には、インストール先一覧と環境ルールの両方を取得できるユーザー認証が必要です。
-[一覧 API](https://docs.github.com/en/rest/apps/installations#list-repositories-accessible-to-the-user-access-token)
-が対応する fine-grained 認証は GitHub App user access token です。fine-grained PAT や
-installation access token は対象外で、PAT の権限追加では解決しません。
-本人の既存の対応セッションを使い、別のトークンで上書きしていないか
-[gh の認証優先順](https://cli.github.com/manual/gh_help_environment)とリポジトリの GH_CONFIG_DIR を確認します。
-点検は最初に対象の一覧 API で実際の認証可否を検証します。取得できない場合は PEM を読む前に停止します。
-ID と認証方式を見直し、対応セッションが用意できなければ管理画面で照合し、自動点検は未確認とします。
-`APP_PROFILE` を選び、`mise run app:check` を実行します。書き込みはありません。
+管理者の GitHub CLI は github.com の対象リポジトリと環境ルールの GET にだけ使います。
+[gh の認証優先順](https://cli.github.com/manual/gh_help_environment)とリポジトリの GH_CONFIG_DIR を確認し、
+`APP_PROFILE` を選んで `mise run app:check` を実行します。
+点検は設定を変更しません。インストール先の照合に限り、一時トークンを発行・失効します。
 
 - App JWT の GET で App の識別情報、権限と購読、Webhook URL・JSON・SSL、
   対象リポジトリへのインストール ID、selected、停止状態、付与済み権限・イベントを照合します。
-- 管理者の GET でリポジトリ名と数値 ID、選択先がこの1件だけであること、
-  指定 Environment の有効なカスタムルールが
+- App JWT で `POST /app/installations/{installation_id}/access_tokens` を呼びます。
+  権限は `metadata: read` だけに制限し、リポジトリ指定は渡しません。
+  `GET /installation/repositories` で管理者の可視範囲に依存せず、
+  インストール先全体が指定した数値 ID の1件だけであることを確認します。
+  トークンはメモリ内だけに保持し、照合失敗時も `DELETE /installation/token` で失効させます。
+  失効未確認は点検失敗です。発行応答の消失やプロセス強制終了時は最大1時間の自然失効を見込みます。
+- 管理者の GET でリポジトリ名と数値 ID、指定 Environment の有効なカスタムルールが
   対象 App の1件だけであることを確認します。不一致や取得失敗は非ゼロ終了です。
   併存中の複数ルールも差分として扱い、自動削除しません。
-- `GET /user/installations/{installation_id}/repositories` はユーザーに見える範囲です。
-  読み取り権限の不足は検証失敗です。Installations 画面でも全件確認します。
+- [GET /app の公開スキーマ](https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json)
+  の integration には public がないため、非公開のままであることを管理画面で確認します。
   Active、必須レビュアー、ブランチ制限も別途確認します。secret は GET では照合できないため、
   署名を検証する受け手で配送成功を確認します。履歴は App JWT の
   `GET /app/hook/deliveries` で確認できます。本文・署名をログに残さず、

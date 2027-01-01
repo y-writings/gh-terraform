@@ -215,7 +215,7 @@ func TestCheck(t *testing.T) {
 	p, m := example(t)
 	p.AppID, p.InstallationID, p.RepositoryID, p.Document = 42, 52, 62, "document"
 	private := key(t)
-	for _, mode := range []string{"ok", "extra-repo", "wrong-rule", "wrong-install", "extra-access", "suspended", "excess-permission", "wrong-hook", "wrong-target", "disabled", "second-rule"} {
+	for _, mode := range []string{"ok", "wrong-rule", "wrong-install", "extra-access", "suspended", "excess-permission", "wrong-hook", "wrong-target", "disabled", "second-rule"} {
 		t.Run(mode, func(t *testing.T) {
 			run := func(_ []byte, name string, a ...string) ([]byte, error) {
 				if name == "op" && a[0] == "document" && a[1] == "get" {
@@ -225,12 +225,6 @@ func TestCheck(t *testing.T) {
 					t.Fatal("write in audit")
 				}
 				path := a[len(a)-1]
-				if path == "/user/installations/52/repositories" {
-					if mode == "extra-repo" {
-						return []byte(`{"total_count":2,"repositories":[{"id":62}]}`), nil
-					}
-					return []byte(`{"total_count":1,"repositories":[{"id":62}]}`), nil
-				}
 				if strings.HasSuffix(path, "/deployment_protection_rules") {
 					id := 42
 					if mode == "wrong-rule" {
@@ -242,6 +236,9 @@ func TestCheck(t *testing.T) {
 					}
 					return json.Marshal(map[string]any{"total_count": count, "custom_deployment_protection_rules": []any{map[string]any{"id": 72, "enabled": mode != "disabled", "app": map[string]int{"id": id}}}})
 				}
+				if path != "/repos/"+p.Owner+"/"+p.Repository {
+					t.Fatal("unexpected operator GET")
+				}
 				id := 62
 				if mode == "wrong-target" {
 					id++
@@ -249,6 +246,23 @@ func TestCheck(t *testing.T) {
 				return json.Marshal(map[string]any{"id": id, "full_name": p.Owner + "/" + p.Repository})
 			}
 			api := func(method, path, token string, body, v any) error {
+				switch path {
+				case "/app/installations/52/access_tokens":
+					if method != "POST" || strings.Count(token, ".") != 2 {
+						t.Fatal("expected App JWT")
+					}
+					return json.Unmarshal([]byte(`{"token":"temporary"}`), v)
+				case "/installation/repositories":
+					if method != "GET" || token != "temporary" {
+						t.Fatal("installation GET")
+					}
+					return json.Unmarshal([]byte(`{"total_count":1,"repositories":[{"id":62}]}`), v)
+				case "/installation/token":
+					if method != "DELETE" || token != "temporary" {
+						t.Fatal("revoke")
+					}
+					return nil
+				}
 				if method != "GET" || body != nil || token == "" {
 					t.Fatal("write in audit")
 				}
@@ -321,17 +335,66 @@ func TestLoopback(t *testing.T) {
 	}
 }
 
-func TestUnsupportedOperatorStopsBeforeDocument(t *testing.T) {
-	p, m := example(t)
-	p.AppID, p.InstallationID, p.RepositoryID, p.Document = 42, 52, 62, "document"
-	run := func(_ []byte, name string, args ...string) ([]byte, error) {
-		if name != "gh" || args[len(args)-1] != "/user/installations/52/repositories" {
-			t.Fatal("expected selection capability check first")
-		}
-		return nil, errors.New("request denied")
-	}
-	err := check(p, m, run, nil)
-	if err == nil || !strings.Contains(err.Error(), "fine-grained PAT") {
-		t.Fatal("missing operator token guidance")
+func TestInstallationScopeAndRevocation(t *testing.T) {
+	for _, mode := range []string{"ok", "issue-failure", "missing-token", "excess-access", "list-failure", "extra-repo", "wrong-repo", "revoke-failure"} {
+		t.Run(mode, func(t *testing.T) {
+			var calls []string
+			api := func(method, path, token string, body, v any) error {
+				calls = append(calls, method+" "+path)
+				switch path {
+				case "/app/installations/52/access_tokens":
+					b, _ := json.Marshal(body)
+					if string(b) != `{"permissions":{"metadata":"read"}}` || token != "app" {
+						t.Fatal("scope or JWT mismatch")
+					}
+					switch mode {
+					case "issue-failure":
+						return errors.New("unknown outcome")
+					case "missing-token":
+						return nil
+					case "excess-access":
+						return json.Unmarshal([]byte(`{"token":"temporary","permissions":{"contents":"write"}}`), v)
+					}
+					return json.Unmarshal([]byte(`{"token":"temporary","permissions":{"metadata":"read"}}`), v)
+				case "/installation/repositories":
+					if token != "temporary" {
+						t.Fatal("wrong list token")
+					}
+					switch mode {
+					case "list-failure":
+						return errors.New("unavailable")
+					case "extra-repo":
+						return json.Unmarshal([]byte(`{"total_count":2,"repositories":[{"id":62}]}`), v)
+					case "wrong-repo":
+						return json.Unmarshal([]byte(`{"total_count":1,"repositories":[{"id":63}]}`), v)
+					}
+					return json.Unmarshal([]byte(`{"total_count":1,"repositories":[{"id":62}]}`), v)
+				case "/installation/token":
+					if token != "temporary" {
+						t.Fatal("wrong revocation token")
+					}
+					if mode == "revoke-failure" {
+						return errors.New("unavailable")
+					}
+					return nil
+				}
+				t.Fatal("unexpected endpoint")
+				return nil
+			}
+			err := checkSelection(api, "app", 52, 62)
+			if (err == nil) != (mode == "ok") {
+				t.Fatal("unexpected selection result")
+			}
+			want := []string{"POST /app/installations/52/access_tokens"}
+			if mode != "issue-failure" && mode != "missing-token" {
+				if mode != "excess-access" {
+					want = append(want, "GET /installation/repositories")
+				}
+				want = append(want, "DELETE /installation/token")
+			}
+			if !slices.Equal(want, calls) {
+				t.Fatalf("requests: %v", calls)
+			}
+		})
 	}
 }

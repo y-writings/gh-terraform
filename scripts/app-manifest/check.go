@@ -37,20 +37,6 @@ func check(p profile, m manifest, run runner, api apiCall) error {
 	if p.AppID <= 0 || p.InstallationID <= 0 || p.RepositoryID <= 0 || p.Document == "" || p.Repository == "" || p.Environment == "" {
 		return errors.New("set numeric connection IDs, PEM Document, repository and environment")
 	}
-	// Probe the exact user endpoint before obtaining the signing key.
-	// ListUserRepos is scoped to what the operator can see. A second entry
-	// or a larger total is already a mismatch, even on a paginated response.
-	var selection struct {
-		Total        int `json:"total_count"`
-		Repositories []struct{ ID int64 }
-	}
-	if err := adminGet(run, fmt.Sprintf("/user/installations/%d/repositories", p.InstallationID), &selection); err != nil {
-		return errors.New("installation selection GET failed; check installation ID and gh authentication (fine-grained PAT unsupported, use a compatible user token)")
-	}
-	if selection.Total != 1 || len(selection.Repositories) != 1 || selection.Repositories[0].ID != p.RepositoryID {
-		return errors.New("expected a single selected repository matching the target")
-	}
-
 	pem, err := p.op(run, nil, "document", "get", p.Document)
 	if err != nil {
 		return errors.New("cannot read PEM Document")
@@ -106,6 +92,9 @@ func check(p profile, m manifest, run runner, api apiCall) error {
 	if inst.ID != p.InstallationID || inst.AppID != p.AppID || inst.Selection != "selected" || inst.Suspended != nil || !inst.matches(m) {
 		return errors.New("installation, selection, permissions or subscriptions differ")
 	}
+	if err = checkSelection(api, token, inst.ID, repo.ID); err != nil {
+		return err
+	}
 	var rules struct {
 		Total int `json:"total_count"`
 		Rules []struct {
@@ -120,6 +109,43 @@ func check(p profile, m manifest, run runner, api apiCall) error {
 	if rules.Total != 1 || len(rules.Rules) != 1 || !rules.Rules[0].Enabled || rules.Rules[0].App.ID != p.AppID || rules.Rules[0].ID <= 0 {
 		return errors.New("expected exactly one enabled custom rule for this App; inspect existing rule IDs before cutover")
 	}
-	fmt.Println("Target installation and custom rule match. Verify Active, full selection, reviewers and branch policy separately.")
+	fmt.Println("Target installation and custom rule match. Verify visibility, Active, reviewers and branch policy separately.")
+	return nil
+}
+
+// A user-scoped list can hide other selected repositories. Request metadata
+// only, without a repository filter, and revoke this token before returning.
+func checkSelection(api apiCall, jwt string, installationID, repositoryID int64) (err error) {
+	var access struct {
+		Token       string
+		Permissions map[string]string
+	}
+	scope := map[string]string{"metadata": "read"}
+	path := fmt.Sprintf("/app/installations/%d/access_tokens", installationID)
+	err = api("POST", path, jwt, map[string]any{"permissions": scope}, &access)
+	if access.Token == "" {
+		return errors.New("installation token unavailable; any unconfirmed issuance expires within one hour")
+	}
+	defer func() {
+		if api("DELETE", "/installation/token", access.Token, nil, nil) != nil {
+			err = errors.Join(err, errors.New("token revocation unconfirmed; allow one hour for expiry"))
+		}
+	}()
+	if err != nil {
+		return err
+	}
+	if access.Permissions != nil && !maps.Equal(access.Permissions, scope) {
+		return errors.New("unexpected token permissions")
+	}
+	var selection struct {
+		Total        int `json:"total_count"`
+		Repositories []struct{ ID int64 }
+	}
+	if err = api("GET", "/installation/repositories", access.Token, nil, &selection); err != nil {
+		return err
+	}
+	if selection.Total != 1 || len(selection.Repositories) != 1 || selection.Repositories[0].ID != repositoryID {
+		return errors.New("expected a single selected repository matching the target")
+	}
 	return nil
 }
