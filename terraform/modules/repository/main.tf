@@ -1,5 +1,5 @@
 locals {
-  manage_security_and_analysis           = true
+  manage_security_and_analysis           = !var.archived
   vulnerability_alerts                   = true
   secret_scanning_status                 = "enabled"
   secret_scanning_push_protection_status = "enabled"
