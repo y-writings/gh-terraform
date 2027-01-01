@@ -97,7 +97,14 @@
 ## 点検
 
 既存 App も同じ形式のローカル設定と既存の PEM Document で点検できます。
-管理者の GitHub CLI がこのリポジトリの設定で github.com に接続できることを確認します。
+管理者の GitHub CLI には、インストール先一覧と環境ルールの両方を取得できるユーザー認証が必要です。
+[一覧 API](https://docs.github.com/en/rest/apps/installations#list-repositories-accessible-to-the-user-access-token)
+が対応する fine-grained 認証は GitHub App user access token です。fine-grained PAT や
+installation access token は対象外で、PAT の権限追加では解決しません。
+本人の既存の対応セッションを使い、別のトークンで上書きしていないか
+[gh の認証優先順](https://cli.github.com/manual/gh_help_environment)とリポジトリの GH_CONFIG_DIR を確認します。
+点検は最初に対象の一覧 API で実際の認証可否を検証します。取得できない場合は PEM を読む前に停止します。
+ID と認証方式を見直し、対応セッションが用意できなければ管理画面で照合し、自動点検は未確認とします。
 `APP_PROFILE` を選び、`mise run app:check` を実行します。書き込みはありません。
 
 - App JWT の GET で App の識別情報、権限と購読、Webhook URL・JSON・SSL、

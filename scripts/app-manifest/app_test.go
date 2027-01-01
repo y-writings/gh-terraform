@@ -320,3 +320,18 @@ func TestLoopback(t *testing.T) {
 		t.Fatal("loopback failed", err)
 	}
 }
+
+func TestUnsupportedOperatorStopsBeforeDocument(t *testing.T) {
+	p, m := example(t)
+	p.AppID, p.InstallationID, p.RepositoryID, p.Document = 42, 52, 62, "document"
+	run := func(_ []byte, name string, args ...string) ([]byte, error) {
+		if name != "gh" || args[len(args)-1] != "/user/installations/52/repositories" {
+			t.Fatal("expected selection capability check first")
+		}
+		return nil, errors.New("request denied")
+	}
+	err := check(p, m, run, nil)
+	if err == nil || !strings.Contains(err.Error(), "fine-grained PAT") {
+		t.Fatal("missing operator token guidance")
+	}
+}

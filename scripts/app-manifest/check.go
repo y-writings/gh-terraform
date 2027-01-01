@@ -37,6 +37,20 @@ func check(p profile, m manifest, run runner, api apiCall) error {
 	if p.AppID <= 0 || p.InstallationID <= 0 || p.RepositoryID <= 0 || p.Document == "" || p.Repository == "" || p.Environment == "" {
 		return errors.New("set numeric connection IDs, PEM Document, repository and environment")
 	}
+	// Probe the exact user endpoint before obtaining the signing key.
+	// ListUserRepos is scoped to what the operator can see. A second entry
+	// or a larger total is already a mismatch, even on a paginated response.
+	var selection struct {
+		Total        int `json:"total_count"`
+		Repositories []struct{ ID int64 }
+	}
+	if err := adminGet(run, fmt.Sprintf("/user/installations/%d/repositories", p.InstallationID), &selection); err != nil {
+		return errors.New("installation selection GET failed; check installation ID and gh authentication (fine-grained PAT unsupported, use a compatible user token)")
+	}
+	if selection.Total != 1 || len(selection.Repositories) != 1 || selection.Repositories[0].ID != p.RepositoryID {
+		return errors.New("expected a single selected repository matching the target")
+	}
+
 	pem, err := p.op(run, nil, "document", "get", p.Document)
 	if err != nil {
 		return errors.New("cannot read PEM Document")
@@ -91,18 +105,6 @@ func check(p profile, m manifest, run runner, api apiCall) error {
 	}
 	if inst.ID != p.InstallationID || inst.AppID != p.AppID || inst.Selection != "selected" || inst.Suspended != nil || !inst.matches(m) {
 		return errors.New("installation, selection, permissions or subscriptions differ")
-	}
-	// ListUserRepos is scoped to what the operator can see. A second entry
-	// or a larger total is already a mismatch, even on a paginated response.
-	var selection struct {
-		Total        int `json:"total_count"`
-		Repositories []struct{ ID int64 }
-	}
-	if err = adminGet(run, fmt.Sprintf("/user/installations/%d/repositories", inst.ID), &selection); err != nil {
-		return err
-	}
-	if selection.Total != 1 || len(selection.Repositories) != 1 || selection.Repositories[0].ID != repo.ID {
-		return errors.New("expected a single selected repository matching the target")
 	}
 	var rules struct {
 		Total int `json:"total_count"`
