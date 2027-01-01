@@ -108,7 +108,7 @@ locals {
       }
     }
     repo_fe83b6f2 = {
-      name = "y-writings"
+      name = "yororaji"
       pat_tokens = {
         codex_review = local.pat_token_presets.codex_review
       }
