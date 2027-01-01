@@ -1,0 +1,123 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"net/url"
+	"slices"
+	"strings"
+)
+
+type policy struct {
+	Permissions map[string]string
+	Events      []string
+}
+
+func (s policy) matches(m manifest) bool {
+	events := slices.Clone(s.Events)
+	want := slices.Clone(m.Events)
+	slices.Sort(events)
+	slices.Sort(want)
+	return maps.Equal(s.Permissions, m.Permissions) && slices.Equal(events, want)
+}
+
+// The App needs no administration permission. Environment reads use the
+// operator's existing GitHub CLI session, separately from App JWT requests.
+func adminGet(run runner, path string, v any) error {
+	b, err := run(nil, "gh", "api", "--hostname", "github.com", "--method", "GET", path)
+	if err != nil || json.Unmarshal(b, v) != nil {
+		return errors.New("administrator GET failed; check CLI access")
+	}
+	return nil
+}
+
+func check(p profile, m manifest, run runner, api apiCall) error {
+	if p.AppID <= 0 || p.InstallationID <= 0 || p.RepositoryID <= 0 || p.Document == "" || p.Repository == "" || p.Environment == "" {
+		return errors.New("set numeric connection IDs, PEM Document, repository and environment")
+	}
+	pem, err := p.op(run, nil, "document", "get", p.Document)
+	if err != nil {
+		return errors.New("cannot read PEM Document")
+	}
+	token, err := jwt(p.AppID, pem)
+	if err != nil {
+		return err
+	}
+	var app struct {
+		policy
+		ID    int64
+		Name  string
+		Owner struct{ Login string }
+	}
+	if err = api("GET", "/app", token, nil, &app); err != nil {
+		return err
+	}
+	if app.ID != p.AppID || app.Name != p.Name || !strings.EqualFold(app.Owner.Login, p.Owner) || !app.matches(m) {
+		return errors.New("App identity, permissions or subscription mismatch")
+	}
+	var hook struct {
+		URL     string
+		SSL     string `json:"insecure_ssl"`
+		Content string `json:"content_type"`
+	}
+	if err = api("GET", "/app/hook/config", token, nil, &hook); err != nil {
+		return err
+	}
+	if hook.URL != p.Webhook || hook.SSL != "0" || hook.Content != "json" {
+		return errors.New("check webhook URL, JSON and SSL verification")
+	}
+	path := "/repos/" + url.PathEscape(p.Owner) + "/" + url.PathEscape(p.Repository)
+	var repo struct {
+		ID       int64
+		FullName string `json:"full_name"`
+	}
+	if err = adminGet(run, path, &repo); err != nil {
+		return err
+	}
+	if repo.ID != p.RepositoryID || !strings.EqualFold(repo.FullName, p.Owner+"/"+p.Repository) {
+		return errors.New("repository identity mismatch")
+	}
+	var inst struct {
+		policy
+		ID        int64
+		AppID     int64   `json:"app_id"`
+		Selection string  `json:"repository_selection"`
+		Suspended *string `json:"suspended_at"`
+	}
+	if err = api("GET", path+"/installation", token, nil, &inst); err != nil {
+		return err
+	}
+	if inst.ID != p.InstallationID || inst.AppID != p.AppID || inst.Selection != "selected" || inst.Suspended != nil || !inst.matches(m) {
+		return errors.New("installation, selection, permissions or subscriptions differ")
+	}
+	// ListUserRepos is scoped to what the operator can see. A second entry
+	// or a larger total is already a mismatch, even on a paginated response.
+	var selection struct {
+		Total        int `json:"total_count"`
+		Repositories []struct{ ID int64 }
+	}
+	if err = adminGet(run, fmt.Sprintf("/user/installations/%d/repositories", inst.ID), &selection); err != nil {
+		return err
+	}
+	if selection.Total != 1 || len(selection.Repositories) != 1 || selection.Repositories[0].ID != repo.ID {
+		return errors.New("expected a single selected repository matching the target")
+	}
+	var rules struct {
+		Total int `json:"total_count"`
+		Rules []struct {
+			ID      int64
+			Enabled bool
+			App     struct{ ID int64 }
+		} `json:"custom_deployment_protection_rules"`
+	}
+	if err = adminGet(run, path+"/environments/"+url.PathEscape(p.Environment)+"/deployment_protection_rules", &rules); err != nil {
+		return err
+	}
+	if rules.Total != 1 || len(rules.Rules) != 1 || !rules.Rules[0].Enabled || rules.Rules[0].App.ID != p.AppID || rules.Rules[0].ID <= 0 {
+		return errors.New("expected exactly one enabled custom rule for this App; inspect existing rule IDs before cutover")
+	}
+	fmt.Println("Target installation and custom rule match. Verify Active, full selection, reviewers and branch policy separately.")
+	return nil
+}
