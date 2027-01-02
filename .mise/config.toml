@@ -88,3 +88,12 @@ run = "go -C scripts run ./app-manifest refresh"
 [tasks."app:check"]
 description = "Check a GitHub App installation and custom protection rule"
 run = "go -C scripts run ./app-manifest check"
+
+[tasks."additions:check"]
+description = "Check public repository additions offline (optional trusted base and proposed head SHAs)"
+run = '''
+set -eu
+export GOPROXY=off
+go -C scripts test ./additions
+go -C scripts run ./additions "$@"
+'''

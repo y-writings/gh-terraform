@@ -8,6 +8,9 @@ GitHub の個人アカウント配下にあるリポジトリを Terraform で�
 | 通常 | リポジトリ、ルールセット、GitHub Actions のシークレット、変数、Environment | [work-repositories/locals.tf](terraform/work-repositories/locals.tf) |
 | fork | fork 元と作成先の名前、GitHub Actions の無効化 | [fork-repositories/locals.tf](terraform/fork-repositories/locals.tf) |
 
+公開リポジトリの追加専用 root は[オフライン検証](terraform/work-repository-additions/README.md)だけを提供します。
+この検証には以下の認証情報や既存の state を使いません。
+
 以下のコマンドは、このリポジトリのルートで実行します。
 
 ## セットアップ
