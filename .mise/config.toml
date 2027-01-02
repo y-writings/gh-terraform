@@ -81,6 +81,10 @@ run = "go -C scripts run ./app-manifest validate"
 description = "Register a new private GitHub App from the local Mac"
 run = "go -C scripts run ./app-manifest create"
 
+[tasks."app:refresh"]
+description = "Record the verified installation after manual install"
+run = "go -C scripts run ./app-manifest refresh"
+
 [tasks."app:check"]
 description = "Check a GitHub App installation and custom protection rule"
 run = "go -C scripts run ./app-manifest check"

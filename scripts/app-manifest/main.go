@@ -25,14 +25,6 @@ type manifest struct {
 	Redirect    string            `json:"redirect_url"`
 }
 
-type profile struct {
-	Manifest, Name, Owner, Homepage, Webhook, Account, Vault string
-	Repository, Environment, Document                        string
-	AppID                                                    int64 `json:"app_id"`
-	InstallationID                                           int64 `json:"installation_id"`
-	RepositoryID                                             int64 `json:"repository_id"`
-}
-
 var filename = regexp.MustCompile("^[a-zA-Z0-9_-]+$")
 
 func readJSON(path string, dst any) error {
@@ -59,11 +51,21 @@ func loadProfile(root, name string) (profile, manifest, error) {
 	if !filename.MatchString(name) {
 		return p, m, errors.New("set APP_PROFILE to a local profile name")
 	}
-	if err := readJSON(root+"/local/"+name+".json", &p); err != nil {
+	p, err := readLocal(root+"/../.mise/config.local.toml", name)
+	if err != nil {
 		return p, m, err
 	}
-	if !filename.MatchString(p.Manifest) || !filename.MatchString(p.Owner) || strings.TrimSpace(p.Name) == "" || p.Account == "" || p.Vault == "" || !webURL(p.Homepage) || !webURL(p.Webhook) {
+	if !filename.MatchString(p.Manifest) || !filename.MatchString(p.Owner) || strings.TrimSpace(p.Name) == "" || p.Account == "" || p.Vault == "" || strings.Contains(p.Vault, "/") || !webURL(p.Homepage) || !webURL(p.Webhook) {
 		return p, m, errors.New("check profile, vault and HTTPS URLs without parameters")
+	}
+	if p.RepositoryID <= 0 || p.Repository == "" || p.Environment == "" {
+		return p, m, errors.New("set repository, numeric repository ID and environment")
+	}
+	if p.Registration != nil && (p.Registration.AppID <= 0 || p.Registration.Document == "" || !strings.HasPrefix(p.Registration.WebhookRef, "op://")) {
+		return p, m, errors.New("incomplete App registration")
+	}
+	if p.Installation != nil && (p.Registration == nil || p.Installation.ID <= 0) {
+		return p, m, errors.New("invalid installation or missing registration")
 	}
 	if err := readJSON(root+"/"+p.Manifest+".json", &m); err != nil {
 		return p, m, err
@@ -77,7 +79,7 @@ func loadProfile(root, name string) (profile, manifest, error) {
 
 func run(args []string) error {
 	if len(args) != 1 {
-		return errors.New("choose validate, create or check")
+		return errors.New("choose validate, create, refresh or check")
 	}
 	p, m, err := loadProfile("../github-apps", os.Getenv("APP_PROFILE"))
 	if err != nil {
@@ -92,14 +94,14 @@ func run(args []string) error {
 	}
 	switch args[0] {
 	case "create":
-		if p.AppID != 0 || p.InstallationID != 0 || p.Document != "" {
+		if p.Registration != nil || p.Installation != nil {
 			return errors.New("create needs a new profile without an existing App or installation")
 		}
 		return create(p, m, command, github)
-	case "check":
-		return check(p, m, command, github)
+	case "refresh", "check":
+		return check(p, m, command, github, args[0] == "refresh")
 	}
-	return errors.New("choose validate, create or check")
+	return errors.New("choose validate, create, refresh or check")
 }
 
 func main() {

@@ -22,19 +22,22 @@ import (
 func example(t *testing.T) (profile, manifest) {
 	t.Helper()
 	root := t.TempDir()
-	if e := os.Mkdir(root+"/local", 0700); e != nil {
-		t.Fatal(e)
-	}
-	for src, dst := range map[string]string{"deployment-gate": "deployment-gate", "connection.example": "local/gate"} {
-		b, e := os.ReadFile("../../github-apps/" + src + ".json")
-		if e != nil {
-			t.Fatal(e)
-		}
-		if e = os.WriteFile(root+"/"+dst+".json", b, 0600); e != nil {
-			t.Fatal(e)
+	for _, dir := range []string{"/.mise", "/github-apps"} {
+		if err := os.Mkdir(root+dir, 0700); err != nil {
+			t.Fatal(err)
 		}
 	}
-	p, m, e := loadProfile(root, "gate")
+	for src, dst := range map[string]string{"/.mise/config.local.toml.example": "/.mise/config.local.toml", "/github-apps/deployment-gate.json": "/github-apps/deployment-gate.json"} {
+		b, err := os.ReadFile("../.." + src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b = bytes.ReplaceAll(b, []byte("<owner>"), []byte("example-owner"))
+		if err = os.WriteFile(root+dst, b, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, m, e := loadProfile(root+"/github-apps", "gate")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -88,10 +91,10 @@ func TestCallback(t *testing.T) {
 }
 
 func TestConversion(t *testing.T) {
-	p, _ := example(t)
 	private := key(t)
 	for _, mode := range []string{"compatible", "replace", "missing", "lost-response", "read-retry", "op-failure", "patch-retry", "patch-failure", "conversion-failure", "conflict"} {
 		t.Run(mode, func(t *testing.T) {
+			p, _ := example(t)
 			original := "synthetic-original"
 			if mode == "compatible" {
 				original = strings.Repeat("a", 64)
@@ -111,7 +114,7 @@ func TestConversion(t *testing.T) {
 				switch a[0] + " " + a[1] {
 				case "item list":
 					if mode == "conflict" || doc != nil {
-						return []byte(`[{"id":"doc","title":"GitHub App 42 PEM"}]`), nil
+						return []byte(`[{"id":"doc","title":"GitHub App example-gate-v2 PEM"}]`), nil
 					}
 					return []byte("[]"), nil
 				case "document create":
@@ -145,7 +148,7 @@ func TestConversion(t *testing.T) {
 							current = f.Value
 						}
 					}
-					if !workerSecret.MatchString(current) || !bytes.Contains(note, []byte(original)) || !bytes.Contains(note, []byte(`"value":"42"`)) {
+					if !workerSecret.MatchString(current) || !bytes.Contains(note, []byte(original)) || bytes.Contains(note, []byte("app_id")) {
 						t.Fatal("invalid note")
 					}
 					return []byte(`{"id":"note"}`), nil
@@ -197,6 +200,13 @@ func TestConversion(t *testing.T) {
 			if !wantErr && writes != 2 || (mode == "conflict" || mode == "conversion-failure") && writes != 0 {
 				t.Fatal("unexpected writes")
 			}
+			saved, err := readLocal(p.local.path, "gate")
+			if err != nil || !bytes.HasPrefix(saved.local.source, p.local.source) || saved.Installation != nil || bytes.Contains(saved.local.source, private) || (current != "" && bytes.Contains(saved.local.source, []byte(current))) {
+				t.Fatal("local configuration corrupted")
+			}
+			if wantErr && saved.Registration != nil || !wantErr && (saved.Registration == nil || *saved.Registration != (appRegistration{42, "doc", "op://Example/note/webhook_secret"})) {
+				t.Fatal("unexpected registration")
+			}
 			want := 1
 			if mode == "patch-retry" {
 				want = 2
@@ -213,7 +223,8 @@ func TestConversion(t *testing.T) {
 
 func TestCheck(t *testing.T) {
 	p, m := example(t)
-	p.AppID, p.InstallationID, p.RepositoryID, p.Document = 42, 52, 62, "document"
+	p.Registration = &appRegistration{42, "document", "op://Example/note/webhook_secret"}
+	p.Installation = &installation{52}
 	private := key(t)
 	for _, mode := range []string{"ok", "wrong-rule", "wrong-install", "extra-access", "suspended", "excess-permission", "wrong-hook", "wrong-target", "disabled", "second-rule"} {
 		t.Run(mode, func(t *testing.T) {
@@ -299,8 +310,26 @@ func TestCheck(t *testing.T) {
 				data, _ := json.Marshal(obj)
 				return json.Unmarshal(data, v)
 			}
-			if err := check(p, m, run, api); (err == nil) != (mode == "ok") {
+			if err := check(p, m, run, api, false); (err == nil) != (mode == "ok") {
 				t.Fatal("unexpected audit result", err)
+			}
+			if mode == "ok" || mode == "extra-access" || mode == "wrong-install" {
+				fresh := p
+				if mode != "wrong-install" {
+					fresh.Installation = nil
+				}
+				if err := check(fresh, m, run, api, true); (err == nil) != (mode == "ok") {
+					t.Fatal("unexpected refresh result", err)
+				}
+				if mode == "ok" {
+					saved, err := readLocal(p.local.path, "gate")
+					if err != nil || saved.Installation == nil || saved.Installation.ID != 52 {
+						t.Fatal("missing installation")
+					}
+					if err = check(p, m, run, api, true); err != nil {
+						t.Fatal(err)
+					}
+				}
 			}
 		})
 	}
@@ -396,5 +425,22 @@ func TestInstallationScopeAndRevocation(t *testing.T) {
 				t.Fatalf("requests: %v", calls)
 			}
 		})
+	}
+}
+
+func TestLocalConflict(t *testing.T) {
+	p, _ := example(t)
+	if err := p.local.appendTable("registration", appRegistration{42, "doc", "op://Example/item/webhook_secret"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.local.appendTable("installation", installation{52}); err == nil {
+		t.Fatal("overwrote concurrent edit")
+	}
+	saved, err := readLocal(p.local.path, "gate")
+	if err != nil || saved.Registration == nil || saved.Installation != nil {
+		t.Fatal("lost registration")
+	}
+	if err = saved.local.appendTable("registration", appRegistration{43, "other", "other"}); err == nil {
+		t.Fatal("replaced existing registration")
 	}
 }

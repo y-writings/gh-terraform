@@ -2,3 +2,15 @@
 GITHUB_OWNER = "<owner>"
 TF_BACKEND_BUCKET = "<bucket>"
 TF_VAR_onepassword_account = "my.1password.com"
+
+# Optional GitHub App. Choose with APP_PROFILE=gate.
+[_.github_apps.gate]
+manifest = "deployment-gate"
+name = "example-gate-v2"
+homepage = "https://example.com/project"
+webhook = "https://example.com/github"
+vault = "Example"
+repository = "example-project"
+repository_id = 62
+environment = "example-stage"
+# app:create adds registration. After installation, run app:refresh.

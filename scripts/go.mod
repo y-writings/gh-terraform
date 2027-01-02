@@ -3,6 +3,7 @@ module github.com/yororaji/gh-terraform/scripts
 go 1.26.3
 
 require (
+	github.com/BurntSushi/toml v1.5.0
 	github.com/charmbracelet/huh v1.0.0
 	github.com/cli/go-gh/v2 v2.13.0
 	github.com/hashicorp/hcl/v2 v2.24.0

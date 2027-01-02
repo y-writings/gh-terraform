@@ -10,12 +10,31 @@
   公開範囲、初期の Webhook 無効化を定義します。別用途では別名の JSON を追加します。
   保護用 App は Actions、Contents、Metadata を読み取り、Deployments に書き込みます。
   購読は `deployment_protection_rule` だけです。Administration は付けません。
-- [connection.example.json](connection.example.json) を接続ごとに `local/` にコピーします。
-  App 名、所有者、URL、保管先、接続 ID は担当者が管理します。実値はコミットしません。
-  Worker 側は ID と保管先の参照を接続設定から受け取ります。再インストールで変わる
-  installation ID と、許可対象を決めるポリシーの ID は別々に検証します。
-- 秘密は 1Password だけに保存します。Terraform の入力や state、環境変数、
-  シェル引数、作業ファイルに秘密を置きません。作成・点検は Terraform の外で動きます。
+- App を登録し、インストール先を検証するこのリポジトリが接続情報を管理します。
+  [設定例](../.mise/config.local.toml.example) の App セクションを gitignore 対象の
+  `.mise/config.local.toml` に追加します。Cloudflare はこのファイルの絶対パスと
+  プロファイル名を指定して読みます。チェックアウトの配置は自由です。
+- 鍵と secret は 1Password に保存します。登録と点検は Terraform を使いません。
+  受け手では Terraform の plan、state、バックアップに秘密が含まれ得ます。
+  閲覧権限を限定し、共有・コミットやデバッグ出力を避けてください。
+
+## 既存 App の移行
+
+新規登録は不要です。旧 JSON がある場合は基本項目を設定例に合わせて移します。
+所有者と 1Password アカウントは既存の `[env]` と照合します。
+Cloudflare 側で利用中の App ID、PEM Document ID または一意の名前、Webhook secret の
+参照先を一度だけ次の形式で登録します。秘密そのものは記入しません。
+
+```toml
+[_.github_apps.gate.registration]
+app_id = 42
+document = "example-document"
+webhook_ref = "op://Example/example-item/webhook_secret"
+```
+
+`export APP_PROFILE=gate` の後、`mise run app:refresh` で installation ID を取得し、旧値と照合します。
+相違があれば切り替えません。既存の環境ルールは `mise run app:check` で点検します。
+下記の Worker 設定へ移行してから、不要になった旧 JSON を安全に片付けます。
 
 ## 新規登録
 
@@ -26,17 +45,18 @@
    リポジトリのルートで、未使用のプロファイル名を選びます。
 
    ```sh
-   export APP_PROFILE=gate-v2
-   mkdir -p github-apps/local
-   cp -n github-apps/connection.example.json "github-apps/local/$APP_PROFILE.json"
+   export APP_PROFILE=gate
    ```
 
-2. コピーを編集します。`manifest` は拡張子なしの定義名、`owner` は本人の login、
-   `name` は一意の新しい App 名、`account` は 1Password のアカウント指定、
+2. `[env]` の `GITHUB_OWNER` と `TF_VAR_onepassword_account` に本人の login と
+   1Password アカウントを文字列で指定します。`[_.github_apps.gate]` の
+   `manifest` は拡張子なしの定義名、
+   `name` は一意の新しい App 名、
    `vault` は保存先です。`homepage` と `webhook` は認証情報やクエリを含まない
    HTTPS URL にします。保護用 Worker の受信パスは `/github` です。
    `repository` は owner を含まない名前、`environment` は既存環境の正確な名前です。
-   新規時は `app_id` と `installation_id` を 0、`document` を空にします。
+   `repository_id` は対象の数値 ID です。各値はテンプレートを使わず直接指定します。
+   新規時は registration と installation の表を作りません。処理中はファイルを編集しません。
 
    ```sh
    mise run app:validate
@@ -52,29 +72,33 @@
    外部ツールの記録は保証できません。URL をコピーせず、完了後にウィンドウを閉じます。
 
 4. ターミナルで保存完了を確認します。次の新規アイテムを標準入力から作成し、
-   読み戻して照合します。`<id>` は **数字の App ID** です。Client ID は使いません。
+   読み戻して照合します。
 
    | アイテム | 用途 |
    | --- | --- |
-   | `GitHub App <id> PEM` | RSA 秘密鍵の Document。SSH Key ではありません。`op document get` でプログラムから取得します。 |
-   | `GitHub App <id>` | Secure Note の `app_id` と秘匿フィールド `webhook_secret`。返却された場合は `client_secret` も保管します。 |
+   | `GitHub App <name> PEM` | RSA 秘密鍵の Document。SSH Key ではありません。`op document get` でプログラムから取得します。 |
+   | `GitHub App <name>` | Secure Note の秘匿フィールド `webhook_secret`。返却された場合は `client_secret` も保管します。 |
 
    変換時の secret に64文字の英数字という保証はありません。条件を満たす場合はそのまま使います。
    それ以外は Mac の暗号学的乱数から英数字64文字を生成します。元の値がある場合は
    `initial_secret` に保管します。新しい値の保存確認後に限り、新規 App の JWT で
-   `PATCH /app/hook/config` に secret だけを送ります。Worker は必ず
-   `op://<vault>/GitHub App <id>/webhook_secret` を参照します。初期値は使用しません。
+   `PATCH /app/hook/config` に secret だけを送ります。成功後、`registration` に数値の App ID、
+   Document ID、保存したアイテムの `webhook_secret` 参照を自動で追記します。
+   Client ID や初期値は使いません。
 
 5. App 設定で Only on this account、SSL 検証あり、Webhook **Active オフ**を確認します。
    Install App で Only select repositories を選び、対象だけに初回インストールします。
-   App の設定画面、インストール設定、リポジトリ情報から正の整数の `app_id`、
-   `installation_id`、`repository_id` と PEM の Document ID または一意のタイトル
-   `document` をローカルのコピーに反映します。ID はそれぞれ別のものです。
+   登録時点では installation ID は未発行です。管理者の GitHub CLI を準備して
+   `mise run app:refresh` を実行します。[点検](#点検)のうち環境ルール以外を確認し、
+   一時トークン失効後に `[_.github_apps.gate.installation]` の `id` を追記します。
+   同じ ID なら変更せず、異なる ID なら停止します。意図した再インストールの場合のみ、
+   配送停止・処理完了と旧 ID の照合後に対象の installation 表だけを外し、再取得します。
 
 ## Worker と Environment の接続
 
-1. 受け手のリポジトリの `protection/README.md` に従い、ローカル接続設定の
-   `protection_app`、`protection_installation`、Document の保管庫と名前、secret 参照を更新します。
+1. 受け手の `protection/README.md` に従い、Cloudflare 側のローカル設定の `[vars]` に
+   `protection_app_config`（こちらのローカル TOML の絶対パス）と
+   `protection_app_profile`（例は `gate`）を指定し、旧 ID と保管先の重複設定を外します。
    許可対象、実行者、workflow、固定コミットは別途レビューします。初回はポリシーを無効にします。
 2. 受け手側で担当者が `mise run protection:plan` を確認してから
    `mise run protection:apply` を実行します。必要な `protection:migrate` は受け手の手順に従います。
@@ -136,6 +160,9 @@
   反映待ちの書き込みがないことを確認してから `retry` と入力します。
   保存済み ID があれば読み戻しだけを、結果不明なら一覧と内容の照合を行います。
   同名の競合時は停止します。Document のみ保存された場合も、新しい名前の別アイテムで復旧します。
+- ローカル追記の失敗時は再登録せず、保存先と GitHub を照合して既存 App の移行手順で復旧します。
+  同時編集がないことを確認します。強制終了後の `.mise/.app-connection-*` は他の処理が
+  動いていないことを確かめてから安全に片付け、元の設定と照合します。
 - PATCH の結果不明時は同じプロセスで `retry` すると保存済みの同じ値を再送します。
   終了後は管理者が新規 App の Webhook 設定に保存済みの値を安全に再設定し、
   配送検証まで切り替えません。既存 App のローテーションは別作業です。
@@ -148,7 +175,7 @@
    新しい App ID と installation ID、権限と対象を再確認します。
 2. 新規実行を止め、旧 Webhook の受付を止めます。保留中の保護要求、旧配送と再試行、
    Queue と D1 の未処理がすべて解消するまで切り替えません。旧要求を新 App に再送しません。
-3. 新しい接続で Worker を再 plan・再 apply し、公開後に新 Webhook を有効にします。
+3. 受け手のプロファイル名を切り替え、新しい接続で Worker を再 plan・再 apply し、公開後に新 Webhook を有効にします。
    旧ルールを残したまま新ルールを追加し、GET で新旧を識別します。承認を得て旧ルールだけを外し、
    点検と試験を終えてから実行を再開します。両方が必須の間は本番実行を止めます。
 4. 失敗時は実行を停止したまま新規配送を止め、キューを確認します。旧ルールを先に戻し、

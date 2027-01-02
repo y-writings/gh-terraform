@@ -33,15 +33,15 @@ func adminGet(run runner, path string, v any) error {
 	return nil
 }
 
-func check(p profile, m manifest, run runner, api apiCall) error {
-	if p.AppID <= 0 || p.InstallationID <= 0 || p.RepositoryID <= 0 || p.Document == "" || p.Repository == "" || p.Environment == "" {
+func check(p profile, m manifest, run runner, api apiCall, refresh bool) error {
+	if p.Registration == nil || (!refresh && p.Installation == nil) {
 		return errors.New("set numeric connection IDs, PEM Document, repository and environment")
 	}
-	pem, err := p.op(run, nil, "document", "get", p.Document)
+	pem, err := p.op(run, nil, "document", "get", p.Registration.Document)
 	if err != nil {
 		return errors.New("cannot read PEM Document")
 	}
-	token, err := jwt(p.AppID, pem)
+	token, err := jwt(p.Registration.AppID, pem)
 	if err != nil {
 		return err
 	}
@@ -54,7 +54,7 @@ func check(p profile, m manifest, run runner, api apiCall) error {
 	if err = api("GET", "/app", token, nil, &app); err != nil {
 		return err
 	}
-	if app.ID != p.AppID || app.Name != p.Name || !strings.EqualFold(app.Owner.Login, p.Owner) || !app.matches(m) {
+	if app.ID != p.Registration.AppID || app.Name != p.Name || !strings.EqualFold(app.Owner.Login, p.Owner) || !app.matches(m) {
 		return errors.New("App identity, permissions or subscription mismatch")
 	}
 	var hook struct {
@@ -89,11 +89,17 @@ func check(p profile, m manifest, run runner, api apiCall) error {
 	if err = api("GET", path+"/installation", token, nil, &inst); err != nil {
 		return err
 	}
-	if inst.ID != p.InstallationID || inst.AppID != p.AppID || inst.Selection != "selected" || inst.Suspended != nil || !inst.matches(m) {
+	if inst.ID <= 0 || (p.Installation != nil && inst.ID != p.Installation.ID) || inst.AppID != p.Registration.AppID || inst.Selection != "selected" || inst.Suspended != nil || !inst.matches(m) {
 		return errors.New("installation, selection, permissions or subscriptions differ")
 	}
 	if err = checkSelection(api, token, inst.ID, repo.ID); err != nil {
 		return err
+	}
+	if refresh {
+		if p.Installation == nil {
+			return p.local.appendTable("installation", installation{inst.ID})
+		}
+		return nil
 	}
 	var rules struct {
 		Total int `json:"total_count"`
@@ -106,7 +112,7 @@ func check(p profile, m manifest, run runner, api apiCall) error {
 	if err = adminGet(run, path+"/environments/"+url.PathEscape(p.Environment)+"/deployment_protection_rules", &rules); err != nil {
 		return err
 	}
-	if rules.Total != 1 || len(rules.Rules) != 1 || !rules.Rules[0].Enabled || rules.Rules[0].App.ID != p.AppID || rules.Rules[0].ID <= 0 {
+	if rules.Total != 1 || len(rules.Rules) != 1 || !rules.Rules[0].Enabled || rules.Rules[0].App.ID != p.Registration.AppID || rules.Rules[0].ID <= 0 {
 		return errors.New("expected exactly one enabled custom rule for this App; inspect existing rule IDs before cutover")
 	}
 	fmt.Println("Target installation and custom rule match. Verify visibility, Active, reviewers and branch policy separately.")

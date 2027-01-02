@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -81,8 +80,14 @@ func hookSecret(original string) string {
 }
 
 func create(p profile, m manifest, run runner, api apiCall) error {
-	if _, err := p.items(run); err != nil {
+	items, err := p.items(run)
+	if err != nil {
 		return err
+	}
+	for _, v := range items {
+		if v.Title == "GitHub App "+p.Name || v.Title == "GitHub App "+p.Name+" PEM" {
+			return errors.New("choose a fresh App name; destination already exists")
+		}
 	}
 	code, err := browser(m, run)
 	if err != nil {
@@ -105,10 +110,9 @@ func convert(p profile, code string, run runner, api apiCall, retry retryPrompt)
 	if !strings.EqualFold(app.Owner.Login, p.Owner) || app.Name != p.Name {
 		return errors.New("unexpected owner or App name; inspect registration and recover credentials manually")
 	}
-	id := strconv.FormatInt(app.ID, 10)
-	prefix := "GitHub App " + id
+	prefix := "GitHub App " + p.Name
 	secret := hookSecret(app.Secret)
-	fields := []field{{"app_id", "STRING", id}, {"webhook_secret", "CONCEALED", secret}}
+	fields := []field{{"webhook_secret", "CONCEALED", secret}}
 	if app.Secret != "" && secret != app.Secret {
 		fields = append(fields, field{"initial_secret", "CONCEALED", app.Secret})
 	}
@@ -116,11 +120,12 @@ func convert(p profile, code string, run runner, api apiCall, retry retryPrompt)
 		fields = append(fields, field{"client_secret", "CONCEALED", app.ClientSecret})
 	}
 	note, _ := json.Marshal(map[string]any{"category": "SECURE_NOTE", "title": prefix, "fields": fields})
-	fmt.Println("Numeric App ID:", id)
-	if err := p.save(run, retry, prefix+" PEM", []byte(app.PEM), true); err != nil {
+	doc, err := p.save(run, retry, prefix+" PEM", []byte(app.PEM), true)
+	if err != nil {
 		return err
 	}
-	if err := p.save(run, retry, prefix, note, false); err != nil {
+	itemID, err := p.save(run, retry, prefix, note, false)
+	if err != nil {
 		return err
 	}
 	if secret != app.Secret {
@@ -138,22 +143,26 @@ func convert(p profile, code string, run runner, api apiCall, retry retryPrompt)
 			}
 		}
 	}
+	reg := appRegistration{app.ID, doc, "op://" + p.Vault + "/" + itemID + "/webhook_secret"}
+	if err := p.local.appendTable("registration", reg); err != nil {
+		return err
+	}
 	fmt.Println("Saved. Keep the webhook inactive until deployment and verification.")
 	return nil
 }
 
 // An ambiguous create may have succeeded. Match the stored contents before
 // advancing, never edit an existing item or blindly repeat a write.
-func (p profile) save(run runner, retry retryPrompt, title string, data []byte, document bool) error {
+func (p profile) save(run runner, retry retryPrompt, title string, data []byte, document bool) (string, error) {
 	attempted := false
 	var knownID string
 	for {
 		if knownID != "" {
 			if p.matches(run, knownID, data, document) {
-				return nil
+				return knownID, nil
 			}
-			if !retry(title + " read-back") {
-				return errors.New("cannot verify saved item; keep App inactive")
+			if !retry("item read-back") {
+				return "", errors.New("cannot verify saved item; keep App inactive")
 			}
 			continue
 		}
@@ -167,9 +176,9 @@ func (p profile) save(run runner, retry retryPrompt, title string, data []byte, 
 			}
 			if len(matches) > 0 {
 				if attempted && len(matches) == 1 && p.matches(run, matches[0].ID, data, document) {
-					return nil
+					return matches[0].ID, nil
 				}
-				return errors.New("item conflict; stop and inspect the vault")
+				return "", errors.New("item conflict; stop and inspect the vault")
 			}
 			attempted = true
 			var out []byte
@@ -184,8 +193,8 @@ func (p profile) save(run runner, retry retryPrompt, title string, data []byte, 
 				continue
 			}
 		}
-		if !retry(title) {
-			return errors.New("incomplete storage; leave the new App inactive and recover before use")
+		if !retry("storage") {
+			return "", errors.New("incomplete storage; leave the new App inactive and recover before use")
 		}
 	}
 }

@@ -57,5 +57,6 @@ backend.hcl
 .gh
 # end driftline
 
-# Machine-specific App registrations and installation targets
+# Protect interrupted local config writes and legacy untracked profiles
+/.mise/.app-connection-*
 /github-apps/local/
