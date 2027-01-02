@@ -1,0 +1,11 @@
+{
+  "public": false,
+  "hook_attributes": { "active": false },
+  "default_permissions": {
+    "actions": "read",
+    "contents": "read",
+    "deployments": "write",
+    "metadata": "read"
+  },
+  "default_events": ["deployment_protection_rule"]
+}

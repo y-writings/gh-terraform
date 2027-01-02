@@ -56,3 +56,7 @@ backend.hcl
 # DO NOT EDIT: this section is managed automatically by driftline.
 .gh
 # end driftline
+
+# Protect interrupted local config writes and legacy untracked profiles
+/.mise/.app-connection-*
+/github-apps/local/

@@ -109,3 +109,8 @@ mise run work:codeql
 
 このタスクは `plan` や `apply` から自動実行されません。
 Terraform に差分がない場合も実行でき、対象言語と GitHub の設定に差分があるリポジトリだけを更新します。
+
+## GitHub App の登録と点検
+
+[マニフェストからの新規登録、再作成と切り戻し](github-apps/README.md)を参照してください。
+登録と点検は Terraform から独立した Mac 用のタスクです。
